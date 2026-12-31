@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0b; color: #efefef; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .universes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  figure { margin: 0; min-width: 0; }
+  canvas { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 460px; border-radius: 10px; background: #050507; }
+  h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  h3 i { width: 18px; height: 0; border-top: 3px solid; }
+  .readout { margin-top: 10px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: #9c9c9c; }
+  .readout b { color: #efefef; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .controls { margin-top: 16px; display: flex; align-items: center; gap: 14px; }
+  button { background: #191919; color: #efefef; border: 1px solid #474747; border-radius: 8px; padding: 8px 0; width: 84px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #9c9c9c; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #338ced; outline-offset: 2px; }
+  input { flex: 1; min-width: 0; accent-color: #338ced; }
+  .clock { width: 190px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (max-width: 560px) {
+    .universes { gap: 10px; }
+    h3 { font-size: 14px; }
+    .readout { font-size: 13px; }
+    .controls { flex-wrap: wrap; }
+    .clock { width: auto; flex: 1; }
+    input { flex-basis: 100%; order: 3; }
+  }
+</style>
+</head>
+<body>
+<div class="universes">
+  <figure>
+    <h3><i style="border-color:#00a888"></i>With dark energy</h3>
+    <canvas role="img" aria-label="Galaxies spreading apart, faster and faster, in a universe with dark energy"></canvas>
+    <div class="readout"><span>Size <b class="size"></b></span><span class="trend"></span></div>
+  </figure>
+  <figure>
+    <h3><i style="border-color:#e76624;border-top-style:dashed"></i>Matter only</h3>
+    <canvas role="img" aria-label="Galaxies spreading apart, slower and slower, in a universe with only matter"></canvas>
+    <div class="readout"><span>Size <b class="size"></b></span><span class="trend"></span></div>
+  </figure>
+</div>
+<div class="controls">
+  <button type="button">Pause</button>
+  <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Time">
+  <div class="clock"></div>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const LINE = ["#00a888", "#e76624"];
+const VIEW = 1;                  // half the width of the window, in today's distances
+const canvases = [...document.querySelectorAll("canvas")];
+const sizes = [...document.querySelectorAll(".size")];
+const trends = [...document.querySelectorAll(".trend")];
+const button = document.querySelector("button");
+const slider = document.querySelector("input");
+const clock = document.querySelector(".clock");
+
+// The same galaxies in both universes, from a fixed seed so they never change.
+let seed = 7;
+const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const smallest = Math.min(...DATA.universes.map(u => u.size[0]));
+const reach = VIEW / smallest * 1.05;
+const TINTS = ["255,244,224", "214,228,255", "255,222,196", "236,236,255"];
+const galaxies = Array.from({ length: Math.round(170 * reach * reach) }, () => ({
+  x: (random() * 2 - 1) * reach, y: (random() * 2 - 1) * reach,
+  r: 1 + random() * 1.7, tint: TINTS[Math.floor(random() * TINTS.length)],
+  tilt: random() * Math.PI, flat: 0.35 + random() * 0.65,
+}));
+const marked = [[0, -0.27], [-0.25, 0.17], [0.25, 0.17]];
+
+function at(list, place) {
+  const p = place * (list.length - 1), i = Math.min(Math.floor(p), list.length - 2);
+  return list[i] + (list[i + 1] - list[i]) * (p - i);
+}
+
+function draw(place) {
+  canvases.forEach((canvas, n) => {
+    const universe = DATA.universes[n];
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const pen = canvas.getContext("2d");
+    const size = at(universe.size, place);
+    const unit = Math.min(w, h) / 2 / VIEW * size, cx = w / 2, cy = h / 2;
+    pen.clearRect(0, 0, w, h);
+    for (const g of galaxies) {
+      const x = cx + g.x * unit, y = cy + g.y * unit;
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      const r = g.r * scale * Math.max(0.55, Math.min(1, canvas.clientWidth / 420));
+      pen.save();
+      pen.translate(x, y); pen.rotate(g.tilt); pen.scale(1, g.flat);
+      pen.fillStyle = `rgba(${g.tint},0.16)`;
+      pen.beginPath(); pen.arc(0, 0, r * 2.6, 0, 7); pen.fill();
+      pen.fillStyle = `rgba(${g.tint},0.95)`;
+      pen.beginPath(); pen.arc(0, 0, r, 0, 7); pen.fill();
+      pen.restore();
+    }
+    const spots = marked.map(([x, y]) => [cx + x * unit, cy + y * unit]);
+    pen.strokeStyle = LINE[n]; pen.lineWidth = 2 * scale;
+    pen.setLineDash(n ? [7 * scale, 5 * scale] : []);
+    pen.beginPath(); spots.forEach(([x, y], i) => i ? pen.lineTo(x, y) : pen.moveTo(x, y)); pen.closePath(); pen.stroke();
+    pen.setLineDash([]);
+    for (const [x, y] of spots) {
+      pen.fillStyle = LINE[n]; pen.beginPath(); pen.arc(x, y, 5 * scale, 0, 7); pen.fill();
+      pen.strokeStyle = "#050507"; pen.lineWidth = 2 * scale; pen.stroke();
+    }
+    sizes[n].textContent = size.toFixed(2) + "× today";
+    const step = 0.004;
+    const change = at(universe.speed, Math.min(1, place + step)) - at(universe.speed, Math.max(0, place - step));
+    trends[n].textContent = change > 0 ? "▲ Speeding up" : "▼ Slowing down";
+  });
+  const years = DATA.start + (DATA.end - DATA.start) * place;
+  clock.textContent = Math.abs(years) < 0.15 ? "Today"
+    : `${Math.abs(years).toFixed(1)} billion years ${years < 0 ? "ago" : "from now"}`;
+  slider.value = place;
+  slider.setAttribute("aria-valuetext", clock.textContent);
+}
+
+const TODAY = -DATA.start / (DATA.end - DATA.start);
+const RUN = 16000, HOLD = 1800;  // milliseconds
+let place = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = null, held = 0;
+if (!playing) place = TODAY;
+function label() { button.textContent = playing ? "Pause" : "Play"; }
+function tick(now) {
+  if (playing) {
+    const gap = last === null ? 0 : Math.min(now - last, 100);
+    if (place < 1) place = Math.min(1, place + gap / RUN);
+    else if ((held += gap) > HOLD) { place = 0; held = 0; }
+    draw(place);
+  }
+  last = now;
+  requestAnimationFrame(tick);
+}
+button.onclick = () => { playing = !playing; if (playing && place >= 1) place = 0; held = 0; label(); };
+slider.oninput = () => { playing = false; place = Number(slider.value); label(); draw(place); };
+addEventListener("resize", () => draw(place));
+label(); draw(place); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

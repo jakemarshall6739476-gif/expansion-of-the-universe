@@ -1,0 +1,9 @@
+{
+  "supernova_rows": 1701,
+  "supernovae": 1543,
+  "test_rows": 334,
+  "mae_ai": 0.1132,
+  "mae_dark_energy": 0.1132,
+  "mae_matter_only": 0.2254,
+  "best_omega_matter": 0.35
+}
