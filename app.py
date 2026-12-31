@@ -76,7 +76,7 @@ def model_curve(Om):
 
 
 @st.cache_data
-def expansion_page(Om):
+def expansion_page(Om, changed):
     universes = []
     for matter in (Om, 1.0):
         when, size, speed = size_over_time(73, matter)
@@ -114,7 +114,7 @@ st.markdown(
     f"{1 - best:.0%} dark energy, which is what I measured. The right one is all matter. "
     "The three linked galaxies are the same three in both."
 )
-st.iframe(expansion_page(best))
+st.iframe(expansion_page(best, os.path.getmtime(os.path.join(HERE, "expansion.html"))), alt="Two universes expanding side by side")
 st.caption("The galaxies are illustrative, but how far they spread is calculated from my expansion equation. "
            "Galaxies pulling on each other isn't shown.")
 
