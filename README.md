@@ -1,24 +1,24 @@
 # Can AI find dark energy?
 
-The universe is expanding, and the expansion is speeding up. I gave a machine learning model the redshift and distance of 1,543 real supernovae, and no physics, to see whether it could find that by itself. It did.
+Can AI predict the future of astronomy? We built a machine learning model that calculated the presence of dark energy with no prior physics knowledge.
 
 ![Two universes growing side by side, one with dark energy and one with only matter](images/expansion.gif)
 
-*Both universes are the same size and growing at the same speed today. The one with dark energy pulls ahead.*
+*Left: 35% matter, 65% dark energy, measured from the supernova data. Right: matter only. Both have the same size and expansion rate today. Scale is calculated from the Friedmann equation.*
 
-## What I found
+## Results
 
 ![The AI's expansion speed compared with the physics](images/ai_vs_physics.png)
 
-Further right on the chart is further back in time. The AI's line drops, so the universe was growing more slowly in the past than it is now. If there were only matter, the line would climb.
+| Metric | AI | With dark energy | Matter only |
+|---|---|---|---|
+| Mean absolute error, test set (mag) | 0.113 | 0.113 | 0.225 |
+| Chi-squared, all 1,701 measurements | n/a | 745 | 2,556 |
+| H(z)/(1+z) at z = 0.5 (km/s/Mpc) | 66.9 (65.0 to 68.5) | 65.9 | 89.4 |
 
-| Model | Average error on supernovae it hadn't seen (magnitudes) |
-|---|---|
-| AI, no physics | 0.113 |
-| Physics with dark energy | 0.113 |
-| Physics, matter only | 0.225 |
-
-Fitting the physics to the same data gives a universe that is about 35% matter and 65% dark energy.
+- The AI's expansion speed is lower at z = 0.5 than today (73.9). The expansion has accelerated.
+- The AI matches the dark energy model on test error. Matter only has twice the error.
+- Matter fraction: 35%, calculated by hand and confirmed with a chi-squared fit in code.
 
 ## The app
 
@@ -35,19 +35,21 @@ streamlit run app.py
 
 The supernova data downloads itself the first time.
 
-## How it works
+## Method
 
-1. **Physics.** The Friedmann equation gives the expansion rate for a flat universe. Integrating it gives the distance to a supernova at any redshift.
-2. **AI.** A Gaussian process learns the curve from redshift to distance. It trains on 80% of the measurements, and no supernova appears in both the training and test sets.
-3. **Expansion speed.** I turn the AI's distances into an expansion speed by taking the slope of the curve.
-4. **Uncertainty.** I draw 200 possible curves from the AI, and the shaded band covers the middle 95% of them.
+1. **Data:** Pantheon+SH0ES, 1,701 measurements of 1,543 Type Ia supernovae.
+2. **Model:** Gaussian process, redshift in, distance modulus out.
+3. **Split:** 80% training, 20% test, with no supernova in both sets.
+4. **Benchmark:** Friedmann equation, flat universe, H₀ = 73 km/s/Mpc.
+5. **Expansion speed:** slope of the AI's distance curve, converted to H(z)/(1+z).
+6. **Uncertainty:** 95% range from 200 sampled curves.
 
-## Limits
+## Limitations
 
-- Turning distance into expansion speed assumes space is flat, so that last step does use some physics.
-- Only 25 measurements are beyond a redshift of 1. The AI can't clearly see the earlier time when the expansion was slowing down.
-- I treated each supernova's error as independent. The Pantheon+ team also includes shared errors, and finds about 33% matter.
-- This isn't a new discovery. Astronomers found the acceleration in 1998, and this tests whether a model can find it again from the data.
+- Converting distance to expansion speed assumes flat space. The AI's training uses no physics, but this step does.
+- Only 25 measurements are beyond z = 1. The earlier slowdown is not resolved.
+- Errors are treated as independent. Pantheon+ includes shared errors and reports 33% matter.
+- The acceleration was first reported in 1998. This is an independent check, not a new discovery.
 
 ## Files
 

@@ -96,27 +96,30 @@ def styled(chart, height):
 
 growth, scores, summary = load_results()
 best = summary["best_omega_matter"]
+final_sizes = [size_over_time(73, Om)[1][-1] for Om in (best, 1.0)]
 
 # ---------- Headline ----------
 
 st.title("Can AI find dark energy?")
 st.markdown(
-    "The universe is expanding, and the expansion is speeding up. I gave a machine learning model "
-    f"the redshift and distance of {summary['supernovae']:,} exploding stars, and no physics at all, "
-    "to see whether it could work that out by itself. **It did.**"
+    "Can AI predict the future of astronomy? We built a machine learning model that calculated the presence "
+    "of dark energy with no prior physics knowledge."
 )
 
 # ---------- Expansion ----------
 
 st.header("Two universes, one difference")
-st.markdown(
-    f"Both are the same size and growing at the same speed today. The left one is {best:.0%} matter and "
-    f"{1 - best:.0%} dark energy, which is what I measured. The right one is all matter. "
-    "The three linked galaxies are the same three in both."
-)
+st.markdown(f"""
+- **Left:** {best:.0%} matter, {1 - best:.0%} dark energy. I measured this from the supernova data.
+- **Right:** 100% matter, no dark energy. This is the control.
+- **Shared conditions:** flat space, H₀ = 73 km/s/Mpc, same size and expansion rate today.
+- **Matter only:** gravity slows the expansion at all times.
+- **With dark energy:** the expansion slowed until about 5 billion years ago, and has sped up since.
+- **In 15 billion years:** {final_sizes[0]:.2f}× today's size with dark energy, {final_sizes[1]:.2f}× without.
+""")
 st.iframe(expansion_page(best, os.path.getmtime(os.path.join(HERE, "expansion.html"))), alt="Two universes expanding side by side")
-st.caption("The galaxies are illustrative, but how far they spread is calculated from my expansion equation. "
-           "Galaxies pulling on each other isn't shown.")
+st.caption("Scale is calculated from the Friedmann equation. Galaxy positions are illustrative, and local gravity "
+           "between galaxies is not modelled. The triangle marks the same three galaxies in both.")
 
 # ---------- Result ----------
 
@@ -292,14 +295,47 @@ with st.expander("See my physics functions (cosmology.py)"):
 
 # ---------- Limits ----------
 
-st.header("How it works, and where it stops")
-st.markdown("""
-- **The light.** Type Ia supernovae all reach about the same brightness, so a dimmer one is further away. Expansion stretches their light, which gives the redshift.
-- **The AI.** A Gaussian process learned the curve linking redshift to distance. It was never given an equation, or told about gravity or dark energy.
-- **The last step uses some physics.** Turning the AI's curve into an expansion speed assumes that space is flat.
-- **It runs out of data.** There are only 25 measurements beyond a redshift of 1, so the AI can't clearly see the time before dark energy took over, when the expansion was slowing down.
-- **It isn't a discovery.** Astronomers found the acceleration in 1998. This tests whether a model could find it again from the data alone.
-- **Errors are simplified.** I treated each supernova as independent. The Pantheon+ team also allows for errors they share, and gets 33% matter, where I get 35%.
+near_now, half = growth.iloc[0], growth.iloc[(growth["z"] - 0.5).abs().idxmin()]
+score_at = scores.set_index(scores["omega_matter"].round(2))["score"]
+
+st.header("Technical summary")
+st.markdown(f"""
+**Objective**
+
+Test whether a model with no physics input can detect the accelerating expansion from supernova data.
+
+**Method**
+
+1. Data: Pantheon+SH0ES, {summary['supernova_rows']:,} measurements of {summary['supernovae']:,} Type Ia supernovae.
+2. Model: Gaussian process, redshift in, distance modulus out.
+3. Split: 80% training, 20% test, with no supernova in both sets.
+4. Benchmark: Friedmann equation, flat universe, H₀ = 73 km/s/Mpc.
+5. Matter fraction: {best:.0%}, calculated by hand and confirmed with a chi-squared fit in code.
+6. Uncertainty: 95% range from 200 sampled curves.
+
+**Results**
+
+| Metric | AI | With dark energy | Matter only |
+|---|---|---|---|
+| Mean absolute error, test set (mag) | {summary['mae_ai']:.3f} | {summary['mae_dark_energy']:.3f} | {summary['mae_matter_only']:.3f} |
+| Chi-squared, all {summary['supernova_rows']:,} measurements | n/a | {score_at[best]:,.0f} | {score_at[1.0]:,.0f} |
+| H(z)/(1+z) at z = 0.01 | {near_now['ai']:.1f} ({near_now['low']:.1f} to {near_now['high']:.1f}) | {near_now['dark_energy']:.1f} | {near_now['matter_only']:.1f} |
+| H(z)/(1+z) at z = 0.5 | {half['ai']:.1f} ({half['low']:.1f} to {half['high']:.1f}) | {half['dark_energy']:.1f} | {half['matter_only']:.1f} |
+
+Brackets show the 95% range. H(z)/(1+z) is in km/s/Mpc.
+
+**Conclusion**
+
+- The AI's expansion speed is lower at z = 0.5 than today. The expansion has accelerated.
+- The AI matches the dark energy model on test error. Matter only has twice the error.
+- The matter-only model is rejected by the data.
+
+**Limitations**
+
+- Converting distance to expansion speed assumes flat space. The AI's training uses no physics, but this step does.
+- Only 25 measurements are beyond z = 1. The earlier slowdown is not resolved.
+- Errors are treated as independent. Pantheon+ includes shared errors and reports 33% matter.
+- The acceleration was first reported in 1998. This is an independent check, not a new discovery.
 """)
 st.caption("Data: Pantheon+SH0ES (Scolnic et al. 2022, Brout et al. 2022). "
            "I wrote the physics and machine learning code. The app around it was built with Claude Code.")
